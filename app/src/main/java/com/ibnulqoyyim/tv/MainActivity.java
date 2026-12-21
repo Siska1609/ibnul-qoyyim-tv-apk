@@ -45,26 +45,15 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void rebuildWebView() {
-        if (isDestroyedActivity) return;
-        if (webView != null) {
-            webView.stopLoading();
-            webView.setWebChromeClient(null);
-            webView.setWebViewClient(null);
-            ViewGroup parent = (ViewGroup) webView.getParent();
-            if (parent != null) parent.removeView(webView);
-            webView.destroy();
-            webView = null;
-        }
-        setContentView(R.layout.activity_main);
-        initWebView();
-        webView.loadUrl(TV_URL);
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
-    private void initWebView() {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setContentView(R.layout.activity_main);
+        hideSystemBars();
+
         webView = findViewById(R.id.tvWebView);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings ws = webView.getSettings();
@@ -111,21 +100,12 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (isDestroyedActivity) return true;
-                isOfflineShown = false;
-                handler.postDelayed(MainActivity.this::rebuildWebView, 500L);
+                isOfflineShown = true;
+                scheduleRetry();
                 return true;
             }
         });
-    }
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        setContentView(R.layout.activity_main);
-        hideSystemBars();
-
-        initWebView();
         webView.loadUrl(TV_URL);
     }
 
