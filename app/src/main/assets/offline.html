@@ -9,7 +9,7 @@
     .box { border:2px solid #f5b82e; border-radius:20px; padding:36px 48px; background:#0f1a30; }
     h1 { margin:0 0 8px; color:#f5b82e; font-size:40px; }
     p { margin:6px 0; color:#cbd5e1; font-size:20px; }
-    #jam { margin-top:20px; font-size:56px; font-weight:800; font-family:monospace; }
+    #jam { margin-top:20px; font-size:56px; font-weight:800; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
   </style>
 </head>
 <body>
@@ -20,8 +20,31 @@
   </div>
   <script>
     const el = document.getElementById('jam');
-    const tick = () => el.textContent = new Date().toLocaleTimeString('id-ID', { hour12: false });
-    tick(); setInterval(tick, 1000);
+    const pad = (n) => (n < 10 ? '0' : '') + n;
+    let timerId = null;
+
+    function renderClock() {
+      const d = new Date();
+      const text = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      if (el.textContent !== text) el.textContent = text;
+    }
+
+    function scheduleNextTick() {
+      clearTimeout(timerId);
+      renderClock();
+      const msToNextSecond = 1000 - (Date.now() % 1000);
+      timerId = setTimeout(scheduleNextTick, msToNextSecond);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearTimeout(timerId);
+      } else {
+        scheduleNextTick();
+      }
+    });
+
+    scheduleNextTick();
   </script>
 </body>
 </html>
