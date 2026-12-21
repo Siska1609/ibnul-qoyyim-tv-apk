@@ -1,4 +1,4 @@
-﻿package com.ibnulqoyyim.tv;
+package com.ibnulqoyyim.tv;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
