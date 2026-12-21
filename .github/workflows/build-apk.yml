@@ -1,4 +1,4 @@
-name: Build TV Masjid APK
+﻿name: Build TV Masjid APK
 
 on:
   push:
@@ -22,14 +22,15 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Generate Gradle Wrapper & Build APK
+        run: |
+          gradle wrapper --gradle-version 8.7 --distribution-type bin --no-daemon
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: tv-masjid-ibnul-qoyyim-apk
           path: app/build/outputs/apk/debug/app-debug.apk
