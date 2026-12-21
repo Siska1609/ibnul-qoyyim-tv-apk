@@ -1,4 +1,4 @@
-﻿name: Build TV Masjid APK
+name: Build TV Masjid APK
 
 on:
   push:
