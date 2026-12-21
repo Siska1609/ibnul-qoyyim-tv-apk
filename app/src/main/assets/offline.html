@@ -1,0 +1,27 @@
+﻿<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Masjid Ibnul Qoyyim - Offline</title>
+  <style>
+    body { margin:0; height:100vh; display:grid; place-items:center; background:#0a1224; color:#fff; font-family:system-ui,sans-serif; text-align:center; }
+    .box { border:2px solid #f5b82e; border-radius:20px; padding:36px 48px; background:#0f1a30; }
+    h1 { margin:0 0 8px; color:#f5b82e; font-size:40px; }
+    p { margin:6px 0; color:#cbd5e1; font-size:20px; }
+    #jam { margin-top:20px; font-size:56px; font-weight:800; font-family:monospace; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Masjid Ibnul Qoyyim</h1>
+    <p>Koneksi internet terputus — mencoba menyambung ulang otomatis...</p>
+    <div id="jam">--:--:--</div>
+  </div>
+  <script>
+    const el = document.getElementById('jam');
+    const tick = () => el.textContent = new Date().toLocaleTimeString('id-ID', { hour12: false });
+    tick(); setInterval(tick, 1000);
+  </script>
+</body>
+</html>
