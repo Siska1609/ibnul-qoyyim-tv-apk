@@ -17,7 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 public class MainActivity extends AppCompatActivity {
 
     // GANTI DENGAN URL HALAMAN /tv VERCEL KAMU
-    private static final String TV_URL = "https://masjid-ibnul-qoyyim.vercel.app/tv";
+    private static final String TV_URL = "https://tv-masjid-ibnul-qoyyim.vercel.app";
 
     private WebView webView;
 
