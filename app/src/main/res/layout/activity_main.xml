@@ -1,12 +1,128 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000"
-    android:keepScreenOn="true">
+    android:background="#0A1224"
+    android:orientation="vertical"
+    android:padding="28dp">
 
-    <WebView
-        android:id="@+id/tvWebView"
+    <!-- HEADER: Identitas Masjid & Jam -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-</FrameLayout>
+        <!-- Kiri: Nama & Alamat -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvMasjidName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Masjid Ibnul Qoyyim"
+                android:textColor="#F5B82E"
+                android:textSize="34sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvMasjidAddress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Timika, Papua Tengah"
+                android:textColor="#CBD5E1"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- Kanan: Jam & Tanggal -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvClock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="00:00:00"
+                android:textColor="#FFFFFF"
+                android:textSize="48sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Selasa, 22 Desember 2026"
+                android:textColor="#F5B82E"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- AREA TENGAH: Tempat Slide / Pengumuman Nanti -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="20dp"
+        android:layout_marginBottom="20dp"
+        android:layout_weight="1"
+        android:background="#0F1A30"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/tvMainInfo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="Luruskan dan rapatkan shaf.\nMohon nonaktifkan atau heningkan ponsel selama di dalam masjid."
+            android:textColor="#E2E8F0"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <!-- BARIS 7 KARTU JADWAL SHOLAT -->
+    <LinearLayout
+        android:id="@+id/prayerRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:weightSum="7">
+
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardImsak" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="8dp" />
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardSubuh" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="8dp" />
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardSyuruq" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="8dp" />
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardDzuhur" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="8dp" />
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardAshar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="8dp" />
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardMaghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="8dp" />
+        <include layout="@layout/item_prayer_card" android:id="@+id/cardIsya" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- RUNNING TEXT NATIVE (GPU MARQUEE) -->
+    <TextView
+        android:id="@+id/tvRunningText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="#F5B82E"
+        android:ellipsize="marquee"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:padding="12dp"
+        android:scrollHorizontally="true"
+        android:singleLine="true"
+        android:text="Luruskan dan rapatkan shaf. Mohon nonaktifkan atau heningkan ponsel selama berada di dalam masjid.   •   "
+        android:textColor="#0F172A"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+</LinearLayout>
