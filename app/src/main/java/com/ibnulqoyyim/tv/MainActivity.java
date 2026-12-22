@@ -24,17 +24,23 @@ public class MainActivity extends AppCompatActivity {
     private static final long SYNC_INTERVAL_MS = 60_000L;
     private static final long SLIDE_INTERVAL_MS = 12_000L;
 
-    private View rootLayout;
-    private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress, tvMainInfo;
+    private View rootContainer;
+    private TextView tvClock, tvDate, tvCountdownNext, tvRunningText;
+    private TextView tvMasjidName, tvMasjidAddress, tvSaldoKas, tvMainInfo;
+    private TextView tvKasTitle, tvKasPeriod, tvKasIncome, tvKasExpense, tvKasBalance;
+    private TextView tvHadithArabic, tvHadithText;
+
     private SupabaseSync supabaseSync;
     private PrayerOverlayController overlayController;
     private PrayerTimeCalculator.Schedule todaySchedule;
+
     private int lastDayOfYear = -1;
     private int lastNextIdx = -1;
     private int slideIndex = 0;
+    private String currentTheme = "emerald";
 
-    private String baseAnnouncement =
-            "Luruskan dan rapatkan shaf.\nMohon nonaktifkan atau heningkan ponsel selama di dalam masjid.";
+    private String baseMutationLine =
+            "▼ MASUK: Muhadaro Ahad (+Rp 418.000)   •   ▼ MASUK 18 Des: Infaq Jum'at (+Rp 1.152.000)   •   ▲ KELUAR 14 Des";
 
     private final int[] cardIds = {
             R.id.cardImsak, R.id.cardSubuh, R.id.cardSyuruq,
@@ -58,6 +64,7 @@ public class MainActivity extends AppCompatActivity {
             Calendar cal = Calendar.getInstance(tz);
             Date now = cal.getTime();
             tvClock.setText(timeFmt.format(now));
+
             String dateStr = dateFmt.format(now).replaceFirst("(?i)^Minggu\\b", "Ahad");
             tvDate.setText(dateStr);
 
@@ -67,8 +74,9 @@ public class MainActivity extends AppCompatActivity {
                 updatePrayerSchedule();
             }
 
-            int nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-            updateActiveCardHighlight(nowMinutes);
+            int nextIdx = findNextPrayerIndex(cal);
+            updateCountdownNext(cal, nextIdx);
+            updateActiveCardHighlight(nextIdx);
 
             if (overlayController != null) {
                 overlayController.checkSchedule(cal, todaySchedule, prayerNames);
@@ -91,33 +99,23 @@ public class MainActivity extends AppCompatActivity {
         public void run() {
             if (tvMainInfo != null) {
                 Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jayapura"));
-                boolean isFriday = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
-
+                int nextIdx = findNextPrayerIndex(cal);
                 switch (slideIndex % 3) {
                     case 0:
-                        tvMainInfo.setText(baseAnnouncement);
+                        tvMainInfo.setText(baseMutationLine);
                         break;
                     case 1:
                         if (todaySchedule != null) {
-                            int nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-                            int nextIdx = 1;
-                            for (int i = 1; i < todaySchedule.minutes.length; i++) {
-                                if (i == 2) continue;
-                                if (nowMin < todaySchedule.minutes[i]) {
-                                    nextIdx = i;
-                                    break;
-                                }
-                            }
-                            tvMainInfo.setText("Waktu Sholat Berikutnya\n"
-                                    + prayerNames[nextIdx] + " • " + todaySchedule.formatted[nextIdx] + " WIT");
+                            tvMainInfo.setText("Sholat berikutnya: " + prayerNames[nextIdx]
+                                    + " pukul " + todaySchedule.formatted[nextIdx] + " WIT");
                         }
                         break;
                     case 2:
                     default:
-                        if (isFriday) {
-                            tvMainInfo.setText("Hari Jumat Mubarak\nHarap segera merapat ke shaf & menyimak khutbah");
+                        if (cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) {
+                            tvMainInfo.setText("Hari Jumat Mubarak • Harap segera merapat ke shaf & menyimak khutbah");
                         } else {
-                            tvMainInfo.setText("Masjid Ibnul Qoyyim Timika\nMenjaga ketenangan & kekhusyukan jamaah");
+                            tvMainInfo.setText("Luruskan & rapatkan shaf • Mohon nonaktifkan atau heningkan ponsel");
                         }
                         break;
                 }
@@ -134,13 +132,24 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         hideSystemBars();
 
-        rootLayout = findViewById(android.R.id.content);
+        rootContainer = findViewById(R.id.rootContainer);
         tvMasjidName = findViewById(R.id.tvMasjidName);
         tvMasjidAddress = findViewById(R.id.tvMasjidAddress);
+        tvSaldoKas = findViewById(R.id.tvSaldoKas);
         tvClock = findViewById(R.id.tvClock);
         tvDate = findViewById(R.id.tvDate);
+        tvCountdownNext = findViewById(R.id.tvCountdownNext);
         tvRunningText = findViewById(R.id.tvRunningText);
         tvMainInfo = findViewById(R.id.tvMainInfo);
+
+        tvKasTitle = findViewById(R.id.tvKasTitle);
+        tvKasPeriod = findViewById(R.id.tvKasPeriod);
+        tvKasIncome = findViewById(R.id.tvKasIncome);
+        tvKasExpense = findViewById(R.id.tvKasExpense);
+        tvKasBalance = findViewById(R.id.tvKasBalance);
+
+        tvHadithArabic = findViewById(R.id.tvHadithArabic);
+        tvHadithText = findViewById(R.id.tvHadithText);
 
         View overlayRoot = findViewById(R.id.overlayPrayerRoot);
         if (overlayRoot != null) {
@@ -148,7 +157,7 @@ public class MainActivity extends AppCompatActivity {
             overlayRoot.setOnClickListener(v -> overlayController.dismiss());
         }
 
-        tvRunningText.setSelected(true);
+        if (tvRunningText != null) tvRunningText.setSelected(true);
 
         supabaseSync = new SupabaseSync(this);
         JSONObject cached = supabaseSync.loadCachedSettings();
@@ -170,18 +179,45 @@ public class MainActivity extends AppCompatActivity {
         lastNextIdx = -1;
     }
 
-    private void updateActiveCardHighlight(int nowMinutes) {
-        if (todaySchedule == null) return;
-        int nextIdx = 1; // Default Subuh besok jika Isya sudah lewat
+    private int findNextPrayerIndex(Calendar cal) {
+        if (todaySchedule == null) return 1;
+        int nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
         for (int i = 0; i < todaySchedule.minutes.length; i++) {
             if (i == 0 || i == 2) continue; // Lewati Imsak & Syuruq
-            if (nowMinutes < todaySchedule.minutes[i]) {
-                nextIdx = i;
-                break;
+            if (nowMin < todaySchedule.minutes[i]) {
+                return i;
             }
         }
-        if (nextIdx == lastNextIdx) return;
+        return 1; // Default Subuh besok jika Isya sudah lewat
+    }
+
+    private void updateCountdownNext(Calendar nowCal, int nextIdx) {
+        if (todaySchedule == null || tvCountdownNext == null) return;
+        int nowSecOfDay = nowCal.get(Calendar.HOUR_OF_DAY) * 3600
+                + nowCal.get(Calendar.MINUTE) * 60
+                + nowCal.get(Calendar.SECOND);
+
+        int targetSecOfDay = todaySchedule.minutes[nextIdx] * 60;
+        int diffSec = targetSecOfDay - nowSecOfDay;
+        if (diffSec < 0) {
+            diffSec += 24 * 3600;
+        }
+
+        int h = diffSec / 3600;
+        int m = (diffSec % 3600) / 60;
+        int s = diffSec % 60;
+
+        String label = "Syuruq".equals(prayerNames[nextIdx]) ? "Terbit" : prayerNames[nextIdx];
+        tvCountdownNext.setText(String.format(Locale.US, "Menuju %s: -%02d:%02d:%02d", label, h, m, s));
+    }
+
+    private void updateActiveCardHighlight(int nextIdx) {
+        if (todaySchedule == null || nextIdx == lastNextIdx) return;
         lastNextIdx = nextIdx;
+
+        boolean isEmerald = "emerald".equalsIgnoreCase(currentTheme);
+        int activeBg = isEmerald ? R.drawable.bg_card_emerald_active : R.drawable.bg_prayer_card_active;
+        int normalBg = isEmerald ? R.drawable.bg_card_emerald : R.drawable.bg_prayer_card;
 
         for (int i = 0; i < cardIds.length; i++) {
             View card = findViewById(cardIds[i]);
@@ -189,12 +225,12 @@ public class MainActivity extends AppCompatActivity {
             TextView tvName = card.findViewById(R.id.tvPrayerName);
             TextView tvTime = card.findViewById(R.id.tvPrayerTime);
             if (i == nextIdx) {
-                card.setBackgroundResource(R.drawable.bg_prayer_card_active);
+                card.setBackgroundResource(activeBg);
                 tvName.setTextColor(Color.parseColor("#0F172A"));
                 tvTime.setTextColor(Color.parseColor("#0F172A"));
             } else {
-                card.setBackgroundResource(R.drawable.bg_prayer_card);
-                tvName.setTextColor(Color.parseColor("#F5B82E"));
+                card.setBackgroundResource(normalBg);
+                tvName.setTextColor(Color.parseColor(isEmerald ? "#86EFAC" : "#F5B82E"));
                 tvTime.setTextColor(Color.parseColor("#FFFFFF"));
             }
         }
@@ -202,46 +238,67 @@ public class MainActivity extends AppCompatActivity {
 
     private void applySettings(JSONObject s) {
         if (s == null) return;
-        String name = s.optString("name", "");
-        if (!name.isEmpty()) tvMasjidName.setText(name);
 
-        String address = s.optString("address", "");
-        if (!address.isEmpty()) tvMasjidAddress.setText(address);
+        setIfPresent(tvMasjidName, s.optString("name", ""));
+        setIfPresent(tvMasjidAddress, s.optString("address", ""));
 
         String running = s.optString("running_text", "");
-        if (!running.isEmpty()) {
+        if (!running.isEmpty() && tvRunningText != null) {
             tvRunningText.setText(running + "   •   " + running + "   •   ");
             tvRunningText.setSelected(true);
         }
 
-        String ann = s.optString("announcement", "");
-        if (ann.isEmpty()) ann = s.optString("info_text", "");
-        if (!ann.isEmpty()) {
-            baseAnnouncement = ann;
+        String saldo = s.optString("saldo_kas", "");
+        if (!saldo.isEmpty()) {
+            if (tvSaldoKas != null) tvSaldoKas.setText("Saldo Kas: " + saldo);
+            setIfPresent(tvKasBalance, saldo);
+        }
+
+        setIfPresent(tvKasTitle, s.optString("kas_title", ""));
+        setIfPresent(tvKasPeriod, s.optString("kas_period", ""));
+        setIfPresent(tvKasIncome, s.optString("kas_income", ""));
+        setIfPresent(tvKasExpense, s.optString("kas_expense", ""));
+        setIfPresent(tvKasBalance, s.optString("kas_balance", ""));
+
+        String mutation = s.optString("kas_mutation", s.optString("announcement", ""));
+        if (!mutation.isEmpty()) {
+            baseMutationLine = mutation;
             if (tvMainInfo != null && slideIndex % 3 == 0) {
-                tvMainInfo.setText(baseAnnouncement);
+                tvMainInfo.setText(baseMutationLine);
             }
         }
 
-        String theme = s.optString("active_theme", "");
+        setIfPresent(tvHadithArabic, s.optString("hadith_arabic", ""));
+        setIfPresent(tvHadithText, s.optString("hadith_text", ""));
+
+        String theme = s.optString("active_theme", "emerald");
         applyTheme(theme);
     }
 
+    private void setIfPresent(TextView view, String value) {
+        if (view != null && value != null && !value.isEmpty()) {
+            view.setText(value);
+        }
+    }
+
     private void applyTheme(String theme) {
-        if (rootLayout == null) return;
-        if (theme == null) theme = "";
-        switch (theme.toLowerCase(Locale.ROOT)) {
-            case "emerald":
-                rootLayout.setBackgroundColor(Color.parseColor("#04221B"));
-                break;
+        currentTheme = (theme == null || theme.isEmpty()) ? "emerald" : theme.toLowerCase(Locale.ROOT);
+        lastNextIdx = -1;
+
+        if (rootContainer == null) return;
+        switch (currentTheme) {
             case "obsidian":
             case "dark":
-                rootLayout.setBackgroundColor(Color.parseColor("#09090B"));
+                rootContainer.setBackgroundColor(Color.parseColor("#09090B"));
                 break;
             case "royal":
             case "navy":
+                rootContainer.setBackgroundResource(R.drawable.bg_main_gradient);
+                break;
+            case "emerald":
             default:
-                rootLayout.setBackgroundResource(R.drawable.bg_main_gradient);
+                currentTheme = "emerald";
+                rootContainer.setBackgroundResource(R.drawable.bg_emerald_gradient);
                 break;
         }
     }
@@ -251,7 +308,7 @@ public class MainActivity extends AppCompatActivity {
         if (card == null) return;
         TextView tvName = card.findViewById(R.id.tvPrayerName);
         TextView tvTime = card.findViewById(R.id.tvPrayerTime);
-        tvName.setText(name);
+        tvName.setText("Syuruq".equals(name) ? "TERBIT" : name.toUpperCase(Locale.ROOT));
         tvTime.setText(time);
     }
 
@@ -277,7 +334,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         hideSystemBars();
-        tvRunningText.setSelected(true);
+        if (tvRunningText != null) tvRunningText.setSelected(true);
     }
 
     @Override
