@@ -1,6 +1,7 @@
 package com.ibnulqoyyim.tv;
 
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,6 +26,7 @@ public class MainActivity extends AppCompatActivity {
     private View rootLayout;
     private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress;
     private SupabaseSync supabaseSync;
+    private PrayerOverlayController overlayController;
     private PrayerTimeCalculator.Schedule todaySchedule;
     private int lastDayOfYear = -1;
     private int lastNextIdx = -1;
@@ -63,6 +65,10 @@ public class MainActivity extends AppCompatActivity {
             int nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
             updateActiveCardHighlight(nowMinutes);
 
+            if (overlayController != null) {
+                overlayController.checkSchedule(cal, todaySchedule, prayerNames);
+            }
+
             handler.postDelayed(this, 1000L);
         }
     };
@@ -88,6 +94,12 @@ public class MainActivity extends AppCompatActivity {
         tvClock = findViewById(R.id.tvClock);
         tvDate = findViewById(R.id.tvDate);
         tvRunningText = findViewById(R.id.tvRunningText);
+
+        View overlayRoot = findViewById(R.id.overlayPrayerRoot);
+        if (overlayRoot != null) {
+            overlayController = new PrayerOverlayController(overlayRoot);
+            overlayRoot.setOnClickListener(v -> overlayController.dismiss());
+        }
 
         tvRunningText.setSelected(true);
 
@@ -196,6 +208,12 @@ public class MainActivity extends AppCompatActivity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
     }
 
     @Override
@@ -208,6 +226,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (overlayController != null) overlayController.release();
         if (supabaseSync != null) supabaseSync.shutdown();
         super.onDestroy();
     }
