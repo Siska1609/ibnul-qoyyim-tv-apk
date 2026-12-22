@@ -20,7 +20,7 @@ public class SupabaseSync {
     private static final String SUPABASE_URL = "https://uiscphllsoqcukebwtph.supabase.co";
     private static final String SUPABASE_KEY = "sb_publishable_GPENOzwMPjoGSvoRH-Ul2A_CWkgQdeo";
     private static final String TABLE_NAME = "masjid_settings";
-    private static final String SELECT_COLUMNS = "name,address,running_text,active_theme";
+    private static final String SELECT_COLUMNS = "*";
 
     private static final String PREF_NAME = "ibnul_qoyyim_cache";
     private static final String KEY_SETTINGS_JSON = "settings_json";
@@ -77,7 +77,9 @@ public class SupabaseSync {
                     if (arr.length() > 0) {
                         JSONObject obj = arr.getJSONObject(0);
                         prefs.edit().putString(KEY_SETTINGS_JSON, obj.toString()).apply();
-                        mainHandler.post(() -> callback.onSettingsLoaded(obj));
+                        if (callback != null) {
+                            mainHandler.post(() -> callback.onSettingsLoaded(obj));
+                        }
                     }
                 }
             } catch (Exception ignored) {

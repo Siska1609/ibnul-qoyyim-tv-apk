@@ -22,14 +22,19 @@ import java.util.TimeZone;
 public class MainActivity extends AppCompatActivity {
 
     private static final long SYNC_INTERVAL_MS = 60_000L;
+    private static final long SLIDE_INTERVAL_MS = 12_000L;
 
     private View rootLayout;
-    private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress;
+    private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress, tvMainInfo;
     private SupabaseSync supabaseSync;
     private PrayerOverlayController overlayController;
     private PrayerTimeCalculator.Schedule todaySchedule;
     private int lastDayOfYear = -1;
     private int lastNextIdx = -1;
+    private int slideIndex = 0;
+
+    private String baseAnnouncement =
+            "Luruskan dan rapatkan shaf.\nMohon nonaktifkan atau heningkan ponsel selama di dalam masjid.";
 
     private final int[] cardIds = {
             R.id.cardImsak, R.id.cardSubuh, R.id.cardSyuruq,
@@ -81,6 +86,47 @@ public class MainActivity extends AppCompatActivity {
         }
     };
 
+    private final Runnable slideTick = new Runnable() {
+        @Override
+        public void run() {
+            if (tvMainInfo != null) {
+                Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jayapura"));
+                boolean isFriday = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
+
+                switch (slideIndex % 3) {
+                    case 0:
+                        tvMainInfo.setText(baseAnnouncement);
+                        break;
+                    case 1:
+                        if (todaySchedule != null) {
+                            int nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+                            int nextIdx = 1;
+                            for (int i = 1; i < todaySchedule.minutes.length; i++) {
+                                if (i == 2) continue;
+                                if (nowMin < todaySchedule.minutes[i]) {
+                                    nextIdx = i;
+                                    break;
+                                }
+                            }
+                            tvMainInfo.setText("Waktu Sholat Berikutnya\n"
+                                    + prayerNames[nextIdx] + " • " + todaySchedule.formatted[nextIdx] + " WIT");
+                        }
+                        break;
+                    case 2:
+                    default:
+                        if (isFriday) {
+                            tvMainInfo.setText("Hari Jumat Mubarak\nHarap segera merapat ke shaf & menyimak khutbah");
+                        } else {
+                            tvMainInfo.setText("Masjid Ibnul Qoyyim Timika\nMenjaga ketenangan & kekhusyukan jamaah");
+                        }
+                        break;
+                }
+                slideIndex++;
+            }
+            handler.postDelayed(this, SLIDE_INTERVAL_MS);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -94,6 +140,7 @@ public class MainActivity extends AppCompatActivity {
         tvClock = findViewById(R.id.tvClock);
         tvDate = findViewById(R.id.tvDate);
         tvRunningText = findViewById(R.id.tvRunningText);
+        tvMainInfo = findViewById(R.id.tvMainInfo);
 
         View overlayRoot = findViewById(R.id.overlayPrayerRoot);
         if (overlayRoot != null) {
@@ -112,6 +159,7 @@ public class MainActivity extends AppCompatActivity {
         updatePrayerSchedule();
         handler.post(clockTick);
         handler.post(syncTask);
+        handler.post(slideTick);
     }
 
     private void updatePrayerSchedule() {
@@ -164,6 +212,15 @@ public class MainActivity extends AppCompatActivity {
         if (!running.isEmpty()) {
             tvRunningText.setText(running + "   •   " + running + "   •   ");
             tvRunningText.setSelected(true);
+        }
+
+        String ann = s.optString("announcement", "");
+        if (ann.isEmpty()) ann = s.optString("info_text", "");
+        if (!ann.isEmpty()) {
+            baseAnnouncement = ann;
+            if (tvMainInfo != null && slideIndex % 3 == 0) {
+                tvMainInfo.setText(baseAnnouncement);
+            }
         }
 
         String theme = s.optString("active_theme", "");
