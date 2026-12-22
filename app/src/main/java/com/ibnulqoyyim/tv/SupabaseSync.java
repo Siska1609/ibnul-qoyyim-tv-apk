@@ -19,8 +19,8 @@ public class SupabaseSync {
 
     private static final String SUPABASE_URL = "https://uiscphllsoqcukebwtph.supabase.co";
     private static final String SUPABASE_KEY = "sb_publishable_GPENOzwMPjoGSvoRH-Ul2A_CWkgQdeo";
-    // Ganti "settings" jika nama tabel pengaturan di Supabase kamu berbeda
     private static final String TABLE_NAME = "masjid_settings";
+    private static final String SELECT_COLUMNS = "name,address,running_text,active_theme";
 
     private static final String PREF_NAME = "ibnul_qoyyim_cache";
     private static final String KEY_SETTINGS_JSON = "settings_json";
@@ -51,7 +51,11 @@ public class SupabaseSync {
         executor.execute(() -> {
             HttpURLConnection conn = null;
             try {
-                URL url = new URL(SUPABASE_URL + "/rest/v1/" + TABLE_NAME + "?select=*&limit=1");
+                URL url = new URL(
+                        SUPABASE_URL + "/rest/v1/" + TABLE_NAME
+                                + "?select=" + SELECT_COLUMNS
+                                + "&limit=1"
+                );
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(10000);
