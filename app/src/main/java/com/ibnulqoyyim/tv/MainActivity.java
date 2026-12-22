@@ -9,14 +9,19 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.json.JSONObject;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
-    private TextView tvClock, tvDate, tvRunningText;
-    private final Handler clockHandler = new Handler(Looper.getMainLooper());
+    private static final long SYNC_INTERVAL_MS = 60_000L; // Cek update Supabase tiap 60 detik
+
+    private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress;
+    private SupabaseSync supabaseSync;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEEE, d MMMM yyyy", new Locale("id", "ID"));
 
@@ -27,7 +32,15 @@ public class MainActivity extends AppCompatActivity {
             tvClock.setText(timeFmt.format(now));
             String dateStr = dateFmt.format(now).replaceFirst("(?i)^Minggu\\b", "Ahad");
             tvDate.setText(dateStr);
-            clockHandler.postDelayed(this, 1000L);
+            handler.postDelayed(this, 1000L);
+        }
+    };
+
+    private final Runnable syncTask = new Runnable() {
+        @Override
+        public void run() {
+            supabaseSync.fetchSettings(MainActivity.this::applySettings);
+            handler.postDelayed(this, SYNC_INTERVAL_MS);
         }
     };
 
@@ -38,14 +51,15 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         hideSystemBars();
 
+        tvMasjidName = findViewById(R.id.tvMasjidName);
+        tvMasjidAddress = findViewById(R.id.tvMasjidAddress);
         tvClock = findViewById(R.id.tvClock);
         tvDate = findViewById(R.id.tvDate);
         tvRunningText = findViewById(R.id.tvRunningText);
 
-        // Wajib agar marquee native Android langsung berjalan
         tvRunningText.setSelected(true);
 
-        // Isi sementara 7 kartu jadwal sholat (Tahap 2 nanti otomatis dari perhitungan/Supabase)
+        // Isi sementara 7 kartu jadwal sholat
         setPrayerCard(R.id.cardImsak, "Imsak", "04:15");
         setPrayerCard(R.id.cardSubuh, "Subuh", "04:25");
         setPrayerCard(R.id.cardSyuruq, "Syuruq", "05:45");
@@ -54,7 +68,32 @@ public class MainActivity extends AppCompatActivity {
         setPrayerCard(R.id.cardMaghrib, "Maghrib", "18:02");
         setPrayerCard(R.id.cardIsya, "Isya", "19:15");
 
-        clockHandler.post(clockTick);
+        supabaseSync = new SupabaseSync(this);
+
+        // 1. Tampilkan cache lokal langsung agar tidak kosong saat baru nyala / offline
+        JSONObject cached = supabaseSync.loadCachedSettings();
+        if (cached != null) {
+            applySettings(cached);
+        }
+
+        // 2. Jalankan jam & sinkronisasi Supabase berkala
+        handler.post(clockTick);
+        handler.post(syncTask);
+    }
+
+    private void applySettings(JSONObject s) {
+        if (s == null) return;
+        String name = s.optString("name", "");
+        if (!name.isEmpty()) tvMasjidName.setText(name);
+
+        String address = s.optString("address", "");
+        if (!address.isEmpty()) tvMasjidAddress.setText(address);
+
+        String running = s.optString("running_text", "");
+        if (!running.isEmpty()) {
+            tvRunningText.setText(running + "   •   " + running + "   •   ");
+            tvRunningText.setSelected(true);
+        }
     }
 
     private void setPrayerCard(int cardId, String name, String time) {
@@ -87,7 +126,8 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        clockHandler.removeCallbacksAndMessages(null);
+        handler.removeCallbacksAndMessages(null);
+        if (supabaseSync != null) supabaseSync.shutdown();
         super.onDestroy();
     }
 }
