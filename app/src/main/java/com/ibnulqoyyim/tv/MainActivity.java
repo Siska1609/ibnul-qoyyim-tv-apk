@@ -22,6 +22,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final long SYNC_INTERVAL_MS = 60_000L;
 
+    private View rootLayout;
     private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress;
     private SupabaseSync supabaseSync;
     private PrayerTimeCalculator.Schedule todaySchedule;
@@ -53,14 +54,12 @@ public class MainActivity extends AppCompatActivity {
             String dateStr = dateFmt.format(now).replaceFirst("(?i)^Minggu\\b", "Ahad");
             tvDate.setText(dateStr);
 
-            // Hitung ulang jadwal sholat hanya saat ganti hari
             int dayOfYear = cal.get(Calendar.DAY_OF_YEAR);
             if (dayOfYear != lastDayOfYear) {
                 lastDayOfYear = dayOfYear;
                 updatePrayerSchedule();
             }
 
-            // Update highlight kartu sholat berikutnya
             int nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
             updateActiveCardHighlight(nowMinutes);
 
@@ -83,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         hideSystemBars();
 
+        rootLayout = findViewById(android.R.id.content);
         tvMasjidName = findViewById(R.id.tvMasjidName);
         tvMasjidAddress = findViewById(R.id.tvMasjidAddress);
         tvClock = findViewById(R.id.tvClock);
@@ -112,9 +112,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateActiveCardHighlight(int nowMinutes) {
         if (todaySchedule == null) return;
-        int nextIdx = 1; // Default Subuh besok jika semua waktu hari ini sudah lewat
+        int nextIdx = 1; // Default Subuh besok jika Isya sudah lewat
         for (int i = 0; i < todaySchedule.minutes.length; i++) {
-            if (i == 0 || i == 2) continue; // Lewati Imsak & Syuruq untuk highlight sholat fardhu
+            if (i == 0 || i == 2) continue; // Lewati Imsak & Syuruq
             if (nowMinutes < todaySchedule.minutes[i]) {
                 nextIdx = i;
                 break;
@@ -129,11 +129,11 @@ public class MainActivity extends AppCompatActivity {
             TextView tvName = card.findViewById(R.id.tvPrayerName);
             TextView tvTime = card.findViewById(R.id.tvPrayerTime);
             if (i == nextIdx) {
-                card.setBackgroundColor(Color.parseColor("#F5B82E"));
+                card.setBackgroundResource(R.drawable.bg_prayer_card_active);
                 tvName.setTextColor(Color.parseColor("#0F172A"));
                 tvTime.setTextColor(Color.parseColor("#0F172A"));
             } else {
-                card.setBackgroundColor(Color.parseColor("#1E293B"));
+                card.setBackgroundResource(R.drawable.bg_prayer_card);
                 tvName.setTextColor(Color.parseColor("#F5B82E"));
                 tvTime.setTextColor(Color.parseColor("#FFFFFF"));
             }
@@ -152,6 +152,28 @@ public class MainActivity extends AppCompatActivity {
         if (!running.isEmpty()) {
             tvRunningText.setText(running + "   •   " + running + "   •   ");
             tvRunningText.setSelected(true);
+        }
+
+        String theme = s.optString("active_theme", "");
+        applyTheme(theme);
+    }
+
+    private void applyTheme(String theme) {
+        if (rootLayout == null) return;
+        if (theme == null) theme = "";
+        switch (theme.toLowerCase(Locale.ROOT)) {
+            case "emerald":
+                rootLayout.setBackgroundColor(Color.parseColor("#04221B"));
+                break;
+            case "obsidian":
+            case "dark":
+                rootLayout.setBackgroundColor(Color.parseColor("#09090B"));
+                break;
+            case "royal":
+            case "navy":
+            default:
+                rootLayout.setBackgroundResource(R.drawable.bg_main_gradient);
+                break;
         }
     }
 
