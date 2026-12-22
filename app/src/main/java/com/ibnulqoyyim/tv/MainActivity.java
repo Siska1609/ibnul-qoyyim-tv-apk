@@ -1,5 +1,6 @@
 package com.ibnulqoyyim.tv;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,15 +13,29 @@ import androidx.appcompat.app.AppCompatActivity;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final long SYNC_INTERVAL_MS = 60_000L; // Cek update Supabase tiap 60 detik
+    private static final long SYNC_INTERVAL_MS = 60_000L;
 
     private TextView tvClock, tvDate, tvRunningText, tvMasjidName, tvMasjidAddress;
     private SupabaseSync supabaseSync;
+    private PrayerTimeCalculator.Schedule todaySchedule;
+    private int lastDayOfYear = -1;
+    private int lastNextIdx = -1;
+
+    private final int[] cardIds = {
+            R.id.cardImsak, R.id.cardSubuh, R.id.cardSyuruq,
+            R.id.cardDzuhur, R.id.cardAshar, R.id.cardMaghrib, R.id.cardIsya
+    };
+    private final String[] prayerNames = {
+            "Imsak", "Subuh", "Syuruq", "Dzuhur", "Ashar", "Maghrib", "Isya"
+    };
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEEE, d MMMM yyyy", new Locale("id", "ID"));
@@ -28,10 +43,27 @@ public class MainActivity extends AppCompatActivity {
     private final Runnable clockTick = new Runnable() {
         @Override
         public void run() {
-            Date now = new Date();
+            TimeZone tz = TimeZone.getTimeZone("Asia/Jayapura");
+            timeFmt.setTimeZone(tz);
+            dateFmt.setTimeZone(tz);
+
+            Calendar cal = Calendar.getInstance(tz);
+            Date now = cal.getTime();
             tvClock.setText(timeFmt.format(now));
             String dateStr = dateFmt.format(now).replaceFirst("(?i)^Minggu\\b", "Ahad");
             tvDate.setText(dateStr);
+
+            // Hitung ulang jadwal sholat hanya saat ganti hari
+            int dayOfYear = cal.get(Calendar.DAY_OF_YEAR);
+            if (dayOfYear != lastDayOfYear) {
+                lastDayOfYear = dayOfYear;
+                updatePrayerSchedule();
+            }
+
+            // Update highlight kartu sholat berikutnya
+            int nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+            updateActiveCardHighlight(nowMinutes);
+
             handler.postDelayed(this, 1000L);
         }
     };
@@ -59,26 +91,53 @@ public class MainActivity extends AppCompatActivity {
 
         tvRunningText.setSelected(true);
 
-        // Isi sementara 7 kartu jadwal sholat
-        setPrayerCard(R.id.cardImsak, "Imsak", "04:15");
-        setPrayerCard(R.id.cardSubuh, "Subuh", "04:25");
-        setPrayerCard(R.id.cardSyuruq, "Syuruq", "05:45");
-        setPrayerCard(R.id.cardDzuhur, "Dzuhur", "11:55");
-        setPrayerCard(R.id.cardAshar, "Ashar", "15:18");
-        setPrayerCard(R.id.cardMaghrib, "Maghrib", "18:02");
-        setPrayerCard(R.id.cardIsya, "Isya", "19:15");
-
         supabaseSync = new SupabaseSync(this);
-
-        // 1. Tampilkan cache lokal langsung agar tidak kosong saat baru nyala / offline
         JSONObject cached = supabaseSync.loadCachedSettings();
         if (cached != null) {
             applySettings(cached);
         }
 
-        // 2. Jalankan jam & sinkronisasi Supabase berkala
+        updatePrayerSchedule();
         handler.post(clockTick);
         handler.post(syncTask);
+    }
+
+    private void updatePrayerSchedule() {
+        todaySchedule = PrayerTimeCalculator.calculateToday();
+        for (int i = 0; i < cardIds.length; i++) {
+            setPrayerCard(cardIds[i], prayerNames[i], todaySchedule.formatted[i]);
+        }
+        lastNextIdx = -1;
+    }
+
+    private void updateActiveCardHighlight(int nowMinutes) {
+        if (todaySchedule == null) return;
+        int nextIdx = 1; // Default Subuh besok jika semua waktu hari ini sudah lewat
+        for (int i = 0; i < todaySchedule.minutes.length; i++) {
+            if (i == 0 || i == 2) continue; // Lewati Imsak & Syuruq untuk highlight sholat fardhu
+            if (nowMinutes < todaySchedule.minutes[i]) {
+                nextIdx = i;
+                break;
+            }
+        }
+        if (nextIdx == lastNextIdx) return;
+        lastNextIdx = nextIdx;
+
+        for (int i = 0; i < cardIds.length; i++) {
+            View card = findViewById(cardIds[i]);
+            if (card == null) continue;
+            TextView tvName = card.findViewById(R.id.tvPrayerName);
+            TextView tvTime = card.findViewById(R.id.tvPrayerTime);
+            if (i == nextIdx) {
+                card.setBackgroundColor(Color.parseColor("#F5B82E"));
+                tvName.setTextColor(Color.parseColor("#0F172A"));
+                tvTime.setTextColor(Color.parseColor("#0F172A"));
+            } else {
+                card.setBackgroundColor(Color.parseColor("#1E293B"));
+                tvName.setTextColor(Color.parseColor("#F5B82E"));
+                tvTime.setTextColor(Color.parseColor("#FFFFFF"));
+            }
+        }
     }
 
     private void applySettings(JSONObject s) {
