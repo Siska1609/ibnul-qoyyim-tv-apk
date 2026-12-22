@@ -1,7 +1,6 @@
 package com.ibnulqoyyim.tv;
 
 import android.annotation.SuppressLint;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -75,11 +74,6 @@ public class MainActivity extends AppCompatActivity {
 
                 String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
                 if (failingUrl.startsWith(OFFLINE_URL)) return;
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && error != null) {
-                    int code = error.getErrorCode();
-                    if (code == WebViewClient.ERROR_CANCELLED) return;
-                }
 
                 if (!isOfflineShown) {
                     isOfflineShown = true;
