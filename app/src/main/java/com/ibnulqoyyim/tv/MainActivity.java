@@ -1,6 +1,8 @@
 package com.ibnulqoyyim.tv;
 
 import android.annotation.SuppressLint;
+import android.content.ComponentCallbacks2;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +24,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String TV_URL = "https://tv-masjid-ibnul-qoyyim.vercel.app/";
     private static final String OFFLINE_URL = "file:///android_asset/offline.html";
     private static final long RETRY_INTERVAL_MS = 15000L;
+    private static final long MAINTENANCE_RELOAD_MS = 6L * 60L * 60L * 1000L; // 6 jam sekali
 
     private WebView webView;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -34,6 +37,18 @@ public class MainActivity extends AppCompatActivity {
             if (isDestroyedActivity || webView == null || !isOfflineShown) return;
             webView.loadUrl(TV_URL);
             handler.postDelayed(this, RETRY_INTERVAL_MS);
+        }
+    };
+
+    private final Runnable maintenanceReloadRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isDestroyedActivity || webView == null) return;
+            if (!isOfflineShown) {
+                webView.clearCache(false);
+                webView.reload();
+            }
+            handler.postDelayed(this, MAINTENANCE_RELOAD_MS);
         }
     };
 
@@ -54,6 +69,9 @@ public class MainActivity extends AppCompatActivity {
 
         webView = findViewById(R.id.tvWebView);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -64,6 +82,18 @@ public class MainActivity extends AppCompatActivity {
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
+
+        // Matikan fitur yang tidak dipakai TV agar lebih ringan
+        ws.setSupportZoom(false);
+        ws.setBuiltInZoomControls(false);
+        ws.setDisplayZoomControls(false);
+        ws.setGeolocationEnabled(false);
+        ws.setAllowFileAccess(true);
+        ws.setAllowContentAccess(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ws.setSafeBrowsingEnabled(false);
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
@@ -94,13 +124,15 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (isDestroyedActivity) return true;
-                isOfflineShown = true;
-                scheduleRetry();
+                // WebView yang crash tidak bisa dipakai ulang — hancurkan dan restart Activity
+                destroyWebViewSafely();
+                recreate();
                 return true;
             }
         });
 
         webView.loadUrl(TV_URL);
+        handler.postDelayed(maintenanceReloadRunnable, MAINTENANCE_RELOAD_MS);
     }
 
     private void hideSystemBars() {
@@ -113,6 +145,28 @@ public class MainActivity extends AppCompatActivity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
+    }
+
+    private void destroyWebViewSafely() {
+        if (webView != null) {
+            webView.stopLoading();
+            webView.setWebChromeClient(null);
+            webView.setWebViewClient(null);
+            ViewGroup parent = (ViewGroup) webView.getParent();
+            if (parent != null) {
+                parent.removeView(webView);
+            }
+            webView.destroy();
+            webView = null;
+        }
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (webView != null && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            webView.clearCache(false);
+        }
     }
 
     @Override
@@ -146,17 +200,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         isDestroyedActivity = true;
         handler.removeCallbacksAndMessages(null);
-        if (webView != null) {
-            webView.stopLoading();
-            webView.setWebChromeClient(null);
-            webView.setWebViewClient(null);
-            ViewGroup parent = (ViewGroup) webView.getParent();
-            if (parent != null) {
-                parent.removeView(webView);
-            }
-            webView.destroy();
-            webView = null;
-        }
+        destroyWebViewSafely();
         super.onDestroy();
     }
 }
