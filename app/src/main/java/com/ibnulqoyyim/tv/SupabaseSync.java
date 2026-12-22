@@ -20,7 +20,7 @@ public class SupabaseSync {
     private static final String SUPABASE_URL = "https://uiscphllsoqcukebwtph.supabase.co";
     private static final String SUPABASE_KEY = "sb_publishable_GPENOzwMPjoGSvoRH-Ul2A_CWkgQdeo";
     // Ganti "settings" jika nama tabel pengaturan di Supabase kamu berbeda
-    private static final String TABLE_NAME = "settings";
+    private static final String TABLE_NAME = "masjid_settings";
 
     private static final String PREF_NAME = "ibnul_qoyyim_cache";
     private static final String KEY_SETTINGS_JSON = "settings_json";
