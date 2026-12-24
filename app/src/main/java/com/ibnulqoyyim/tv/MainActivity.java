@@ -1,9 +1,14 @@
 package com.ibnulqoyyim.tv;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebResourceError;
@@ -16,18 +21,37 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
 
-    // GANTI DENGAN URL HALAMAN /tv VERCEL KAMU
     private static final String TV_URL = "https://tv-masjid-ibnul-qoyyim.vercel.app";
 
     private WebView webView;
+    private final Handler retryHandler = new Handler(Looper.getMainLooper());
+    private boolean isShowingOfflineCache = false;
+
+    private final Runnable retryOnlineTask = new Runnable() {
+        @Override
+        public void run() {
+            if (isShowingOfflineCache && isNetworkAvailable()) {
+                isShowingOfflineCache = false;
+                webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                webView.loadUrl(TV_URL);
+            } else if (isShowingOfflineCache) {
+                retryHandler.postDelayed(this, 15_000L);
+            }
+        }
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Layar tetap menyala 24/7 & Fullscreen
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Layar tetap menyala 24/7, lewati lockscreen & screensaver
+        getWindow().addFlags(
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                        | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                        | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        );
         hideSystemBars();
 
         webView = new WebView(this);
@@ -41,7 +65,6 @@ public class MainActivity extends AppCompatActivity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
@@ -52,19 +75,37 @@ public class MainActivity extends AppCompatActivity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
 
+        // Cek koneksi sebelum loadUrl: offline langsung buka cache + auto-retry
+        if (isNetworkAvailable()) {
+            s.setCacheMode(WebSettings.LOAD_DEFAULT);
+            isShowingOfflineCache = false;
+        } else {
+            s.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+            isShowingOfflineCache = true;
+            retryHandler.postDelayed(retryOnlineTask, 15_000L);
+        }
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    // Jika internet putus sesaat, muat ulang dari cache lokal
+                if (request.isForMainFrame() && !isShowingOfflineCache) {
+                    isShowingOfflineCache = true;
                     view.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
-                    view.reload();
+                    view.loadUrl(TV_URL);
+                    retryHandler.postDelayed(retryOnlineTask, 15_000L);
                 }
             }
         });
 
         setContentView(webView);
         webView.loadUrl(TV_URL);
+    }
+
+    private boolean isNetworkAvailable() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return false;
+        NetworkInfo info = cm.getActiveNetworkInfo();
+        return info != null && info.isConnected();
     }
 
     private void hideSystemBars() {
@@ -100,6 +141,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        retryHandler.removeCallbacksAndMessages(null);
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();
